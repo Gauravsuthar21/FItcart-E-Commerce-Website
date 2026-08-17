@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}My Profile — FitCart{% endblock %}
+{% block content %}
+<div class="section" style="max-width:640px">
+  <div class="section-head reveal"><div><span class="eyebrow">Account</span><h2>My Profile</h2></div></div>
+
+  <div class="card mb-2" id="profileRoot"><div class="skeleton" style="height:160px"></div></div>
+
+  <div class="card">
+    <h3 class="mb-2">Change Password</h3>
+    <form id="pwdForm">
+      <div class="form-group"><label>Current Password</label><input type="password" class="form-control" id="oldPwd" required></div>
+      <div class="form-group"><label>New Password</label><input type="password" class="form-control" id="newPwd" required minlength="6"></div>
+      <button type="submit" class="btn btn-primary" id="pwdSubmit">Update Password</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+async function loadProfile() {
+  const root = document.getElementById('profileRoot');
+  if (!getToken()) { root.innerHTML = emptyStateHtml('Please login', 'Login to view your profile', 'fa-lock'); return; }
+  try {
+    const u = await Api.getProfile();
+    root.innerHTML = `
+      <form id="profileForm">
+        <div class="form-row">
+          <div class="form-group"><label>Full Name</label><input type="text" class="form-control" id="pName" value="${escapeHtml(u.full_name)}"></div>
+          <div class="form-group"><label>Phone</label><input type="tel" class="form-control" id="pPhone" value="${escapeHtml(u.phone || '')}"></div>
+        </div>
+        <div class="form-group"><label>Email</label><input type="email" class="form-control" value="${escapeHtml(u.email)}" disabled></div>
+        <div class="form-group"><label>Role</label><input type="text" class="form-control" value="${escapeHtml(u.role)}" disabled></div>
+        <button type="submit" class="btn btn-primary" id="pSubmit">Save Changes</button>
+      </form>`;
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await Api.updateProfile({ full_name: document.getElementById('pName').value, phone: document.getElementById('pPhone').value });
+        toast('Profile updated', 'success');
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  } catch (e) {
+    root.innerHTML = emptyStateHtml('Something went wrong', e.message);
+  }
+}
+document.getElementById('pwdForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!getToken()) { toast('Please login', 'error'); return; }
+  try {
+    await Api.changePassword({ old_password: document.getElementById('oldPwd').value, new_password: document.getElementById('newPwd').value });
+    toast('Password changed successfully', 'success');
+    document.getElementById('pwdForm').reset();
+  } catch (err) { toast(err.message, 'error'); }
+});
+loadProfile();
+</script>
+{% endblock %}

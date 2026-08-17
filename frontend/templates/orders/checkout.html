@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Checkout — FitCart{% endblock %}
+{% block content %}
+<div class="section">
+  <div class="section-head reveal"><div><span class="eyebrow">Almost there</span><h2>Checkout</h2></div></div>
+  <div id="checkoutRoot"><div class="skeleton" style="height:300px"></div></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+async function loadCheckout() {
+  const root = document.getElementById('checkoutRoot');
+  if (!getToken()) { root.innerHTML = emptyStateHtml('Please login', 'Login to checkout', 'fa-lock'); return; }
+
+  let cart, addresses = [];
+  try {
+    cart = await Api.getCart();
+    if (!cart.items.length) {
+      root.innerHTML = `<div class="empty-state"><i class="fa-solid fa-cart-shopping"></i><h3>Your cart is empty</h3><p>Add items before checking out.</p><a href="/products" class="btn btn-primary mt-2">Shop Now</a></div>`;
+      return;
+    }
+    addresses = await Api.listAddresses();
+  } catch (e) { root.innerHTML = emptyStateHtml('Something went wrong', e.message); return; }
+
+  const defaultAddr = addresses.find(a => a.is_default) || addresses[0];
+
+  root.innerHTML = `
+    <div class="checkout-layout">
+      <div class="card">
+        <h3 class="mb-2">Shipping Information</h3>
+        ${addresses.length ? `
+        <div class="form-group">
+          <label>Use Saved Address</label>
+          <select class="form-control" id="savedAddress">
+            <option value="">-- Enter new address --</option>
+            ${addresses.map(a => `<option value="${a.id}" ${defaultAddr && a.id === defaultAddr.id ? 'selected' : ''}>${escapeHtml(a.full_name)}, ${escapeHtml(a.city)} (${escapeHtml(a.pincode)})</option>`).join('')}
+          </select>
+        </div>` : ''}
+        <form id="checkoutForm">
+          <div class="form-row">
+            <div class="form-group"><label>Full Name</label><input type="text" class="form-control" id="ckName" required value="${defaultAddr ? escapeHtml(defaultAddr.full_name) : ''}"></div>
+            <div class="form-group"><label>Phone</label><input type="tel" class="form-control" id="ckPhone" required value="${defaultAddr ? escapeHtml(defaultAddr.phone) : ''}"></div>
+          </div>
+          <div class="form-group"><label>Address</label><input type="text" class="form-control" id="ckAddress" required value="${defaultAddr ? escapeHtml(defaultAddr.line1) : ''}"></div>
+          <div class="form-row">
+            <div class="form-group"><label>City</label><input type="text" class="form-control" id="ckCity" required value="${defaultAddr ? escapeHtml(defaultAddr.city) : ''}"></div>
+            <div class="form-group"><label>State</label><input type="text" class="form-control" id="ckState" required value="${defaultAddr ? escapeHtml(defaultAddr.state) : ''}"></div>
+          </div>
+          <div class="form-group"><label>Pincode</label><input type="text" class="form-control" id="ckPincode" required value="${defaultAddr ? escapeHtml(defaultAddr.pincode) : ''}"></div>
+          <div class="form-group">
+            <label>Payment Method</label>
+            <select class="form-control" id="ckPayment">
+              <option value="Cash on Delivery">Cash on Delivery</option>
+              <option value="Online Payment">Online Payment (demo)</option>
+            </select>
+            <div class="form-hint">This is a demo store — no real payment is processed.</div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" id="ckSubmit">Place Order</button>
+        </form>
+      </div>
+      <div class="summary-card">
+        <h3 class="mb-2">Order Summary</h3>
+        ${cart.items.map(it => `<div class="order-summary-item"><span>${escapeHtml(it.name)} × ${it.quantity}</span><span>₹${it.subtotal.toLocaleString('en-IN')}</span></div>`).join('')}
+        <div class="summary-row total"><span>Total</span><span>₹${cart.total.toLocaleString('en-IN')}</span></div>
+      </div>
+    </div>`;
+
+  const savedSelect = document.getElementById('savedAddress');
+  if (savedSelect) {
+    savedSelect.onchange = () => {
+      const addr = addresses.find(a => a.id == savedSelect.value);
+      if (addr) {
+        document.getElementById('ckName').value = addr.full_name;
+        document.getElementById('ckPhone').value = addr.phone;
+        document.getElementById('ckAddress').value = addr.line1;
+        document.getElementById('ckCity').value = addr.city;
+        document.getElementById('ckState').value = addr.state;
+        document.getElementById('ckPincode').value = addr.pincode;
+      }
+    };
+  }
+
+  document.getElementById('checkoutForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('ckSubmit');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+    try {
+      const order = await Api.checkout({
+        full_name: document.getElementById('ckName').value,
+        phone: document.getElementById('ckPhone').value,
+        address_line: document.getElementById('ckAddress').value,
+        city: document.getElementById('ckCity').value,
+        state: document.getElementById('ckState').value,
+        pincode: document.getElementById('ckPincode').value,
+        payment_method: document.getElementById('ckPayment').value,
+      });
+      toast('Order placed successfully!', 'success');
+      refreshBadges();
+      setTimeout(() => window.location.href = `/orders/${order.id}`, 700);
+    } catch (err) {
+      toast(err.message, 'error');
+      btn.disabled = false; btn.textContent = 'Place Order';
+    }
+  });
+}
+loadCheckout();
+</script>
+{% endblock %}

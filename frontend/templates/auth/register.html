@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Sign Up — FitCart{% endblock %}
+{% block content %}
+<div class="auth-shell">
+  <div class="auth-card">
+    <h1>Create Account</h1>
+    <p>Join FitCart and start pushing your limits.</p>
+    <form id="registerForm">
+      <div class="form-group"><label>Full Name</label><input type="text" class="form-control" id="rName" required></div>
+      <div class="form-group"><label>Email</label><input type="email" class="form-control" id="rEmail" required></div>
+      <div class="form-group"><label>Phone</label><input type="tel" class="form-control" id="rPhone"></div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" class="form-control" id="rPassword" required minlength="6">
+        <div class="form-hint">Minimum 6 characters</div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="rSubmit">Create Account</button>
+    </form>
+    <div class="auth-switch">Already have an account? <a href="/login">Login</a></div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.getElementById('registerForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('rSubmit');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+  try {
+    const res = await Api.register({
+      full_name: document.getElementById('rName').value,
+      email: document.getElementById('rEmail').value,
+      phone: document.getElementById('rPhone').value,
+      password: document.getElementById('rPassword').value,
+    });
+    setToken(res.access_token);
+    toast('Account created successfully', 'success');
+    setTimeout(() => window.location.href = '/', 500);
+  } catch (err) {
+    toast(err.message, 'error');
+    btn.disabled = false; btn.textContent = 'Create Account';
+  }
+});
+</script>
+{% endblock %}

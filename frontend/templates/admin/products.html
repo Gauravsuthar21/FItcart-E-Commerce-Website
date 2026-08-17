@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Manage Products — FitCart Admin{% endblock %}
+{% block content %}
+<div class="admin-shell">
+  {% include "admin/_sidebar.html" %}
+  <div class="admin-main">
+    <div class="admin-header">
+      <h2>Products</h2>
+      <button class="btn btn-primary" id="addProductBtn"><i class="fa-solid fa-plus"></i> Add Product</button>
+    </div>
+    <div class="table-wrap"><table class="data-table">
+      <thead><tr><th>Image</th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody id="productsTableBody"><tr><td colspan="7"><div class="skeleton" style="height:40px"></div></td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="productModal">
+  <div class="modal-box" style="max-width:520px">
+    <h3 id="productModalTitle">Add Product</h3>
+    <form id="productForm">
+      <input type="hidden" id="pId">
+      <div class="form-group"><label>Product Name</label><input type="text" class="form-control" id="pName" required></div>
+      <div class="form-group"><label>Description</label><textarea class="form-control" id="pDesc"></textarea></div>
+      <div class="form-row">
+        <div class="form-group"><label>Price (₹)</label><input type="number" step="0.01" class="form-control" id="pPrice" required></div>
+        <div class="form-group"><label>Stock</label><input type="number" class="form-control" id="pStock" required></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Category</label><select class="form-control" id="pCategory" required></select></div>
+        <div class="form-group"><label>Brand</label><input type="text" class="form-control" id="pBrand"></div>
+      </div>
+      <label class="filter-option mb-2"><input type="checkbox" id="pActive" checked> Active (visible in shop)</label>
+      <div class="form-group" id="pImageGroup" style="display:none">
+        <label>Upload Image</label>
+        <input type="file" class="form-control" id="pImageFile" accept="image/*">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-dark" id="productCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Product</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="/static/js/admin-common.js"></script>
+<script>
+let categories = [];
+const productModal = document.getElementById('productModal');
+
+async function initProducts() {
+  const me = await guardAdmin();
+  if (!me) return;
+  setActiveNav('products');
+  categories = await Api.listCategories();
+  document.getElementById('pCategory').innerHTML = categories.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+  loadProducts();
+}
+
+async function loadProducts() {
+  const tbody = document.getElementById('productsTableBody');
+  try {
+    const result = await Api.listProducts({ page_size: 100, include_inactive: 'true' });
+    tbody.innerHTML = result.items.length ? result.items.map(p => {
+      const primaryImg = p.images.find(img => img.is_primary) || p.images[0];
+      return `
+      <tr>
+        <td><img class="thumb" src="${(primaryImg && primaryImg.image_path) || '/static/images/placeholder.svg'}"></td>
+        <td>${escapeHtml(p.name)}</td>
+        <td>${escapeHtml(p.category || '')}</td>
+        <td>₹${Number(p.price).toLocaleString('en-IN')}</td>
+        <td>${p.stock}</td>
+        <td>${p.is_active ? '<span class="pill pill-delivered">Active</span>' : '<span class="pill pill-cancelled">Inactive</span>'}</td>
+        <td class="row-actions">
+          <button data-edit='${JSON.stringify(p).replace(/'/g, "&apos;")}'><i class="fa-solid fa-pen"></i></button>
+          <button class="danger" data-delete="${p.id}"><i class="fa-solid fa-trash"></i></button>
+        </td>
+      </tr>
+    `;
+    }).join('') : `<tr><td colspan="7">${emptyStateHtml('No products', 'Add your first product to get started')}</td></tr>`;
+
+    document.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => openProductModal(JSON.parse(btn.dataset.edit)));
+    document.querySelectorAll('[data-delete]').forEach(btn => {
+      btn.onclick = async () => {
+        const ok = await confirmModal('Delete Product', 'This will permanently delete the product. Continue?');
+        if (!ok) return;
+        try { await Api.deleteProduct(btn.dataset.delete); toast('Product deleted', 'info'); loadProducts(); }
+        catch (e) { toast(e.message, 'error'); }
+      };
+    });
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="7">${emptyStateHtml('Something went wrong', e.message)}</td></tr>`;
+  }
+}
+
+function openProductModal(p = null) {
+  document.getElementById('productModalTitle').textContent = p ? 'Edit Product' : 'Add Product';
+  document.getElementById('pId').value = p ? p.id : '';
+  document.getElementById('pName').value = p ? p.name : '';
+  document.getElementById('pDesc').value = p ? (p.description || '') : '';
+  document.getElementById('pPrice').value = p ? p.price : '';
+  document.getElementById('pStock').value = p ? p.stock : '';
+  document.getElementById('pCategory').value = p ? p.category_id : (categories[0] ? categories[0].id : '');
+  document.getElementById('pBrand').value = p ? (p.brand || '') : '';
+  document.getElementById('pActive').checked = p ? p.is_active : true;
+  document.getElementById('pImageGroup').style.display = p ? 'block' : 'none';
+  document.getElementById('pImageFile').value = '';
+  productModal.dataset.editingId = p ? p.id : '';
+  productModal.classList.add('open');
+}
+document.getElementById('addProductBtn').onclick = () => openProductModal();
+document.getElementById('productCancel').onclick = () => productModal.classList.remove('open');
+
+document.getElementById('productForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('pId').value;
+  const payload = {
+    name: document.getElementById('pName').value,
+    description: document.getElementById('pDesc').value,
+    price: Number(document.getElementById('pPrice').value),
+    stock: Number(document.getElementById('pStock').value),
+    category_id: Number(document.getElementById('pCategory').value),
+    brand: document.getElementById('pBrand').value,
+    is_active: document.getElementById('pActive').checked,
+  };
+  try {
+    let product;
+    if (id) product = await Api.updateProduct(id, payload);
+    else product = await Api.createProduct(payload);
+
+    const file = document.getElementById('pImageFile').files[0];
+    if (file) {
+      const fd = new FormData();
+      fd.append('file', file);
+      await Api.uploadProductImage(product.id, fd, true);
+    }
+    toast('Product saved', 'success');
+    productModal.classList.remove('open');
+    loadProducts();
+  } catch (err) { toast(err.message, 'error'); }
+});
+
+initProducts();
+</script>
+{% endblock %}

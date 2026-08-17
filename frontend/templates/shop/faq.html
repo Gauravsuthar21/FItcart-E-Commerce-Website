@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}FAQ — FitCart{% endblock %}
+{% block content %}
+<div class="section" style="max-width:760px">
+  <div class="section-head reveal"><div><span class="eyebrow">Help center</span><h2>Frequently Asked Questions</h2></div></div>
+  <div class="reveal" style="display:flex;flex-direction:column;gap:14px">
+    {% set faqs = [
+      ("How long does delivery take?", "Standard delivery takes 3-7 business days depending on your location."),
+      ("What payment methods do you accept?", "We currently support Cash on Delivery and simple online payment recording at checkout — no card details are stored."),
+      ("Can I cancel my order?", "Yes, orders can be cancelled from 'My Orders' as long as they haven't been shipped yet."),
+      ("How do I track my order?", "Visit the 'My Orders' page from your account menu to see live order status."),
+      ("What is your return policy?", "Unopened supplements and unused equipment can be returned within 7 days of delivery."),
+      ("How do I reset my password?", "Use the 'Forgot Password' link on the login page to reset it instantly."),
+    ] %}
+    {% for q, a in faqs %}
+    <div class="card">
+      <h4 style="margin-bottom:8px">{{ q }}</h4>
+      <p style="color:var(--text-dim);font-size:0.9rem">{{ a }}</p>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

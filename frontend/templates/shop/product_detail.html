@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Product Details — FitCart{% endblock %}
+{% block content %}
+<div class="section" id="pdRoot" data-product-id="{{ product_id }}">
+  <div class="pd-layout" id="pdContent">
+    <div class="skeleton" style="aspect-ratio:1/1;grid-column:1/-1"></div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="/static/js/products-common.js"></script>
+<script>
+const productId = document.getElementById('pdRoot').dataset.productId;
+
+async function loadProduct() {
+  try {
+    const p = await Api.getProduct(productId);
+    const images = p.images.length ? p.images : [{ image_path: '/static/images/placeholder.svg' }];
+    const outOfStock = p.stock <= 0;
+
+    document.title = p.name + ' — FitCart';
+    document.getElementById('pdContent').innerHTML = `
+      <div class="pd-gallery reveal visible">
+        <div class="pd-main-img"><img id="mainImg" src="${images[0].image_path}" alt="${escapeHtml(p.name)}"></div>
+        ${images.length > 1 ? `<div class="pd-thumbs">${images.map((img, i) => `<img src="${img.image_path}" class="${i===0?'active':''}" data-src="${img.image_path}">`).join('')}</div>` : ''}
+      </div>
+      <div class="pd-info reveal visible">
+        <span class="cat-label">${escapeHtml(p.category || '')}</span>
+        <h1>${escapeHtml(p.name)}</h1>
+        <div class="product-rating"><span class="stars">${starHtml(p.rating)}</span> ${Number(p.rating).toFixed(1)} (${p.rating_count} reviews)</div>
+        <div class="pd-price-row">
+          <span class="pd-price">₹${Number(p.price).toLocaleString('en-IN')}</span>
+          ${outOfStock ? '<span class="pill pill-cancelled">Out of Stock</span>' : (p.stock <= 5 ? `<span class="pill pill-pending">Only ${p.stock} left</span>` : '<span class="pill pill-delivered">In Stock</span>')}
+        </div>
+        <p class="pd-desc">${escapeHtml(p.description || 'No description available.')}</p>
+        <div class="form-group" style="max-width:140px">
+          <label>Quantity</label>
+          <div class="qty-control">
+            <button id="qtyMinus">−</button>
+            <span id="qtyVal">1</span>
+            <button id="qtyPlus">+</button>
+          </div>
+        </div>
+        <div class="pd-actions">
+          <button class="btn btn-primary" id="addToCartBtn" ${outOfStock ? 'disabled' : ''}><i class="fa-solid fa-cart-plus"></i> Add to Cart</button>
+          <button class="btn btn-icon btn-dark" id="wishToggleBtn" data-wish-id="${p.id}"><i class="fa-regular fa-heart"></i></button>
+        </div>
+      </div>
+      <div style="grid-column:1/-1" class="mt-4">
+        <h3 class="mb-2">Customer Reviews</h3>
+        <div id="reviewForm" class="card mb-2" style="display:none">
+          <div class="form-group">
+            <label>Your Rating</label>
+            <div id="ratingStars" style="font-size:1.4rem;color:var(--warning);cursor:pointer">
+              ${[1,2,3,4,5].map(i => `<i class="fa-regular fa-star" data-star="${i}"></i>`).join(' ')}
+            </div>
+          </div>
+          <div class="form-group"><textarea class="form-control" id="reviewComment" placeholder="Share your experience..."></textarea></div>
+          <button class="btn btn-primary btn-sm" id="submitReviewBtn">Submit Review</button>
+        </div>
+        <div id="reviewList"><div class="skeleton" style="height:80px"></div></div>
+      </div>
+    `;
+
+    // thumbnails
+    document.querySelectorAll('.pd-thumbs img').forEach(img => {
+      img.onclick = () => {
+        document.getElementById('mainImg').src = img.dataset.src;
+        document.querySelectorAll('.pd-thumbs img').forEach(i => i.classList.remove('active'));
+        img.classList.add('active');
+      };
+    });
+
+    let qty = 1;
+    document.getElementById('qtyMinus').onclick = () => { if (qty > 1) { qty--; document.getElementById('qtyVal').textContent = qty; } };
+    document.getElementById('qtyPlus').onclick = () => { if (qty < p.stock) { qty++; document.getElementById('qtyVal').textContent = qty; } };
+
+    document.getElementById('addToCartBtn').onclick = async () => {
+      if (!getToken()) { toast('Please login to add to cart', 'error'); setTimeout(() => window.location.href = '/login', 700); return; }
+      try {
+        await Api.addCartItem({ product_id: p.id, quantity: qty });
+        toast('Added to cart', 'success');
+        refreshBadges();
+      } catch (e) { toast(e.message, 'error'); }
+    };
+
+    document.getElementById('wishToggleBtn').onclick = async () => {
+      if (!getToken()) { toast('Please login to use wishlist', 'error'); setTimeout(() => window.location.href = '/login', 700); return; }
+      try {
+        const btn = document.getElementById('wishToggleBtn');
+        if (btn.classList.contains('active')) {
+          await Api.removeWishlistItem(p.id);
+          btn.classList.remove('active'); btn.querySelector('i').className = 'fa-regular fa-heart';
+        } else {
+          await Api.addWishlistItem(p.id);
+          btn.classList.add('active'); btn.querySelector('i').className = 'fa-solid fa-heart';
+        }
+        refreshBadges();
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    if (getToken()) {
+      try {
+        const wl = await Api.getWishlist();
+        if (wl.items.some(i => i.product_id == p.id)) {
+          const btn = document.getElementById('wishToggleBtn');
+          btn.classList.add('active'); btn.querySelector('i').className = 'fa-solid fa-heart';
+        }
+      } catch (e) {}
+      document.getElementById('reviewForm').style.display = 'block';
+    }
+
+    let selectedRating = 0;
+    document.querySelectorAll('#ratingStars i').forEach(star => {
+      star.onclick = () => {
+        selectedRating = Number(star.dataset.star);
+        document.querySelectorAll('#ratingStars i').forEach(s => {
+          s.className = Number(s.dataset.star) <= selectedRating ? 'fa-solid fa-star' : 'fa-regular fa-star';
+        });
+      };
+    });
+    document.getElementById('submitReviewBtn')?.addEventListener('click', async () => {
+      if (!selectedRating) { toast('Please select a rating', 'error'); return; }
+      try {
+        await Api.addReview(p.id, { rating: selectedRating, comment: document.getElementById('reviewComment').value });
+        toast('Review submitted', 'success');
+        loadReviews();
+      } catch (e) { toast(e.message, 'error'); }
+    });
+
+    loadReviews();
+  } catch (e) {
+    document.getElementById('pdContent').innerHTML = `<div style="grid-column:1/-1">${emptyStateHtml('Product not found', e.message)}</div>`;
+  }
+}
+
+async function loadReviews() {
+  try {
+    const reviews = await Api.listReviews(productId);
+    const list = document.getElementById('reviewList');
+    list.innerHTML = reviews.length ? reviews.map(r => `
+      <div class="review-item">
+        <div class="review-head">
+          <strong>${escapeHtml(r.user_name || 'Anonymous')}</strong>
+          <span class="review-stars">${starHtml(r.rating)}</span>
+        </div>
+        <p style="color:var(--text-dim);font-size:0.88rem">${escapeHtml(r.comment || '')}</p>
+      </div>
+    `).join('') : '<p style="color:var(--text-dim)">No reviews yet. Be the first to review!</p>';
+  } catch (e) {}
+}
+
+loadProduct();
+</script>
+{% endblock %}

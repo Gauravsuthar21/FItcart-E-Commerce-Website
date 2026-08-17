@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}My Addresses — FitCart{% endblock %}
+{% block content %}
+<div class="section" style="max-width:720px">
+  <div class="section-head reveal">
+    <div><span class="eyebrow">Account</span><h2>My Addresses</h2></div>
+    <button class="btn btn-primary btn-sm" id="addAddrBtn"><i class="fa-solid fa-plus"></i> Add Address</button>
+  </div>
+  <div id="addrRoot"><div class="skeleton" style="height:150px"></div></div>
+</div>
+
+<div class="modal-overlay" id="addrModal">
+  <div class="modal-box">
+    <h3 id="addrModalTitle">Add Address</h3>
+    <form id="addrForm">
+      <input type="hidden" id="addrId">
+      <div class="form-group"><label>Full Name</label><input type="text" class="form-control" id="aName" required></div>
+      <div class="form-group"><label>Phone</label><input type="tel" class="form-control" id="aPhone" required></div>
+      <div class="form-group"><label>Address Line</label><input type="text" class="form-control" id="aLine" required></div>
+      <div class="form-row">
+        <div class="form-group"><label>City</label><input type="text" class="form-control" id="aCity" required></div>
+        <div class="form-group"><label>State</label><input type="text" class="form-control" id="aState" required></div>
+      </div>
+      <div class="form-group"><label>Pincode</label><input type="text" class="form-control" id="aPincode" required></div>
+      <label class="filter-option mb-2"><input type="checkbox" id="aDefault"> Set as default address</label>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-dark" id="addrCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Address</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const addrModal = document.getElementById('addrModal');
+function openAddrModal(addr = null) {
+  document.getElementById('addrModalTitle').textContent = addr ? 'Edit Address' : 'Add Address';
+  document.getElementById('addrId').value = addr ? addr.id : '';
+  document.getElementById('aName').value = addr ? addr.full_name : '';
+  document.getElementById('aPhone').value = addr ? addr.phone : '';
+  document.getElementById('aLine').value = addr ? addr.line1 : '';
+  document.getElementById('aCity').value = addr ? addr.city : '';
+  document.getElementById('aState').value = addr ? addr.state : '';
+  document.getElementById('aPincode').value = addr ? addr.pincode : '';
+  document.getElementById('aDefault').checked = addr ? addr.is_default : false;
+  addrModal.classList.add('open');
+}
+document.getElementById('addAddrBtn').onclick = () => {
+  if (!getToken()) { toast('Please login', 'error'); return; }
+  openAddrModal();
+};
+document.getElementById('addrCancel').onclick = () => addrModal.classList.remove('open');
+
+async function loadAddresses() {
+  const root = document.getElementById('addrRoot');
+  if (!getToken()) { root.innerHTML = emptyStateHtml('Please login', 'Login to manage addresses', 'fa-lock'); return; }
+  try {
+    const addresses = await Api.listAddresses();
+    if (!addresses.length) {
+      root.innerHTML = emptyStateHtml('No addresses saved', 'Add an address for faster checkout', 'fa-location-dot');
+      return;
+    }
+    root.innerHTML = addresses.map(a => `
+      <div class="card mb-2">
+        <div class="flex justify-between items-center">
+          <div>
+            <strong>${escapeHtml(a.full_name)}</strong> ${a.is_default ? '<span class="pill pill-delivered">Default</span>' : ''}
+            <p style="color:var(--text-dim);font-size:0.88rem;margin-top:6px">${escapeHtml(a.line1)}, ${escapeHtml(a.city)}, ${escapeHtml(a.state)} - ${escapeHtml(a.pincode)}<br>Phone: ${escapeHtml(a.phone)}</p>
+          </div>
+          <div class="row-actions">
+            <button data-edit='${JSON.stringify(a).replace(/'/g, "&apos;")}'><i class="fa-solid fa-pen"></i></button>
+            <button class="danger" data-delete="${a.id}"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+    document.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => openAddrModal(JSON.parse(btn.dataset.edit)));
+    document.querySelectorAll('[data-delete]').forEach(btn => {
+      btn.onclick = async () => {
+        const ok = await confirmModal('Delete Address', 'Are you sure you want to delete this address?');
+        if (!ok) return;
+        try { await Api.deleteAddress(btn.dataset.delete); toast('Address deleted', 'info'); loadAddresses(); }
+        catch (e) { toast(e.message, 'error'); }
+      };
+    });
+  } catch (e) {
+    root.innerHTML = emptyStateHtml('Something went wrong', e.message);
+  }
+}
+
+document.getElementById('addrForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('addrId').value;
+  const payload = {
+    full_name: document.getElementById('aName').value,
+    phone: document.getElementById('aPhone').value,
+    line1: document.getElementById('aLine').value,
+    city: document.getElementById('aCity').value,
+    state: document.getElementById('aState').value,
+    pincode: document.getElementById('aPincode').value,
+    is_default: document.getElementById('aDefault').checked,
+  };
+  try {
+    if (id) await Api.updateAddress(id, payload);
+    else await Api.createAddress(payload);
+    toast('Address saved', 'success');
+    addrModal.classList.remove('open');
+    loadAddresses();
+  } catch (err) { toast(err.message, 'error'); }
+});
+
+loadAddresses();
+</script>
+{% endblock %}

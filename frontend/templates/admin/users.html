@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Manage Users — FitCart Admin{% endblock %}
+{% block content %}
+<div class="admin-shell">
+  {% include "admin/_sidebar.html" %}
+  <div class="admin-main">
+    <div class="admin-header"><h2>Users</h2></div>
+    <div class="table-wrap"><table class="data-table">
+      <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead>
+      <tbody id="usersTableBody"><tr><td colspan="7"><div class="skeleton" style="height:40px"></div></td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="/static/js/admin-common.js"></script>
+<script>
+let currentAdminId = null;
+
+async function initUsers() {
+  const me = await guardAdmin();
+  if (!me) return;
+  currentAdminId = me.id;
+  setActiveNav('users');
+  loadUsers();
+}
+
+async function loadUsers() {
+  const tbody = document.getElementById('usersTableBody');
+  try {
+    const users = await Api.adminListUsers();
+    tbody.innerHTML = users.length ? users.map(u => `
+      <tr>
+        <td>${escapeHtml(u.full_name)}</td>
+        <td>${escapeHtml(u.email)}</td>
+        <td>${escapeHtml(u.phone || '—')}</td>
+        <td>
+          <select class="form-control" style="padding:6px 10px;font-size:0.8rem" data-role="${u.id}" ${u.id === currentAdminId ? 'disabled' : ''}>
+            <option value="customer" ${u.role === 'customer' ? 'selected' : ''}>Customer</option>
+            <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
+          </select>
+        </td>
+        <td>${u.is_active ? '<span class="pill pill-delivered">Active</span>' : '<span class="pill pill-cancelled">Blocked</span>'}</td>
+        <td>${new Date(u.created_at).toLocaleDateString()}</td>
+        <td class="row-actions">
+          <button data-toggle="${u.id}" data-active="${u.is_active}" ${u.id === currentAdminId ? 'disabled' : ''} title="${u.is_active ? 'Block' : 'Unblock'}">
+            <i class="fa-solid ${u.is_active ? 'fa-lock' : 'fa-lock-open'}"></i>
+          </button>
+          <button class="danger" data-delete="${u.id}" ${u.id === currentAdminId ? 'disabled' : ''}><i class="fa-solid fa-trash"></i></button>
+        </td>
+      </tr>
+    `).join('') : `<tr><td colspan="7">${emptyStateHtml('No users found', '')}</td></tr>`;
+
+    document.querySelectorAll('[data-role]').forEach(sel => {
+      sel.onchange = async () => {
+        try { await Api.adminUpdateUser(sel.dataset.role, { role: sel.value }); toast('Role updated', 'success'); }
+        catch (e) { toast(e.message, 'error'); loadUsers(); }
+      };
+    });
+    document.querySelectorAll('[data-toggle]').forEach(btn => {
+      btn.onclick = async () => {
+        const isActive = btn.dataset.active === 'true';
+        try {
+          await Api.adminUpdateUser(btn.dataset.toggle, { is_active: !isActive });
+          toast(isActive ? 'User blocked' : 'User unblocked', 'info');
+          loadUsers();
+        } catch (e) { toast(e.message, 'error'); }
+      };
+    });
+    document.querySelectorAll('[data-delete]').forEach(btn => {
+      btn.onclick = async () => {
+        const ok = await confirmModal('Delete User', 'This will permanently delete the user account. Continue?');
+        if (!ok) return;
+        try { await Api.adminDeleteUser(btn.dataset.delete); toast('User deleted', 'info'); loadUsers(); }
+        catch (e) { toast(e.message, 'error'); }
+      };
+    });
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="7">${emptyStateHtml('Something went wrong', e.message)}</td></tr>`;
+  }
+}
+initUsers();
+</script>
+{% endblock %}

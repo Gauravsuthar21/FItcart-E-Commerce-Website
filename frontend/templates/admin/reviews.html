@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Manage Reviews — FitCart Admin{% endblock %}
+{% block content %}
+<div class="admin-shell">
+  {% include "admin/_sidebar.html" %}
+  <div class="admin-main">
+    <div class="admin-header"><h2>Reviews</h2></div>
+    <div class="table-wrap"><table class="data-table">
+      <thead><tr><th>User</th><th>Rating</th><th>Comment</th><th>Date</th><th>Actions</th></tr></thead>
+      <tbody id="reviewsTableBody"><tr><td colspan="5"><div class="skeleton" style="height:40px"></div></td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="/static/js/admin-common.js"></script>
+<script>
+async function initReviews() {
+  const me = await guardAdmin();
+  if (!me) return;
+  setActiveNav('reviews');
+  loadReviews();
+}
+async function loadReviews() {
+  const tbody = document.getElementById('reviewsTableBody');
+  try {
+    const reviews = await Api.adminListReviews();
+    tbody.innerHTML = reviews.length ? reviews.map(r => `
+      <tr>
+        <td>${escapeHtml(r.user_name || 'Unknown')}</td>
+        <td><span style="color:var(--warning)">${starHtml(r.rating)}</span></td>
+        <td>${escapeHtml(r.comment || '—')}</td>
+        <td>${new Date(r.created_at).toLocaleDateString()}</td>
+        <td class="row-actions"><button class="danger" data-delete="${r.id}"><i class="fa-solid fa-trash"></i></button></td>
+      </tr>
+    `).join('') : `<tr><td colspan="5">${emptyStateHtml('No reviews yet', '')}</td></tr>`;
+
+    document.querySelectorAll('[data-delete]').forEach(btn => {
+      btn.onclick = async () => {
+        const ok = await confirmModal('Delete Review', 'Are you sure you want to delete this review?');
+        if (!ok) return;
+        try { await Api.deleteReview(btn.dataset.delete); toast('Review deleted', 'info'); loadReviews(); }
+        catch (e) { toast(e.message, 'error'); }
+      };
+    });
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="5">${emptyStateHtml('Something went wrong', e.message)}</td></tr>`;
+  }
+}
+initReviews();
+</script>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}FitCart — Push Your Limits{% endblock %}
+{% block content %}
+
+<section class="hero">
+  <div class="hero-inner">
+    <div>
+      <span class="hero-tag"><i class="fa-solid fa-dumbbell"></i> Premium Gym Gear</span>
+      <h1>Push Your <span>Limits.</span><br>Train Without Compromise.</h1>
+      <p>Elite supplements, equipment, and apparel engineered for athletes who refuse to settle. Fuel your grind with FitCart.</p>
+      <div class="hero-actions">
+        <a href="/products" class="btn btn-primary">Shop Now <i class="fa-solid fa-arrow-right"></i></a>
+        <a href="#categories" class="btn btn-ghost">Browse Categories</a>
+      </div>
+      <div class="hero-stats">
+        <div><strong>10k+</strong><span>Happy Athletes</span></div>
+        <div><strong>500+</strong><span>Premium Products</span></div>
+        <div><strong>4.8★</strong><span>Average Rating</span></div>
+      </div>
+    </div>
+    <div class="hero-visual"><i class="fa-solid fa-dumbbell"></i></div>
+  </div>
+</section>
+
+<section class="section" id="categories">
+  <div class="section-head reveal">
+    <div><span class="eyebrow">Shop by</span><h2>Categories</h2></div>
+  </div>
+  <div class="cat-grid reveal" id="categoryGrid"></div>
+</section>
+
+<section class="section">
+  <div class="section-head reveal">
+    <div><span class="eyebrow">Handpicked</span><h2>Featured Products</h2></div>
+    <a href="/products" class="btn btn-ghost btn-sm">View All <i class="fa-solid fa-arrow-right"></i></a>
+  </div>
+  <div class="product-grid reveal" id="featuredGrid">
+    <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
+    <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head reveal">
+    <div><span class="eyebrow">Trending</span><h2>Top Rated Gear</h2></div>
+  </div>
+  <div class="product-grid reveal" id="topRatedGrid">
+    <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
+    <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
+  </div>
+</section>
+
+{% endblock %}
+{% block extra_js %}
+<script src="/static/js/products-common.js"></script>
+<script>
+const catIcons = {
+  "Protein & Supplements": "fa-bottle-droplet",
+  "Gym Equipment": "fa-dumbbell",
+  "Workout Clothes": "fa-shirt",
+  "Shoes": "fa-shoe-prints",
+  "Accessories": "fa-mitten",
+  "Yoga & Fitness": "fa-spa",
+  "Shakers & Bottles": "fa-bottle-water",
+};
+
+async function loadHome() {
+  try {
+    const cats = await Api.listCategories();
+    document.getElementById("categoryGrid").innerHTML = cats.map(c => `
+      <a href="/products?category_id=${c.id}" class="cat-card">
+        <i class="fa-solid ${catIcons[c.name] || 'fa-tags'}"></i>
+        <h4>${escapeHtml(c.name)}</h4>
+      </a>`).join("");
+  } catch (e) {}
+
+  try {
+    const featured = await Api.listProducts({ sort: "newest", page_size: 8 });
+    document.getElementById("featuredGrid").innerHTML = featured.items.length
+      ? featured.items.map(productCardHtml).join("")
+      : emptyStateHtml("No products yet", "Check back soon!");
+    bindProductCardEvents();
+  } catch (e) {}
+
+  try {
+    const topRated = await Api.listProducts({ sort: "rating", page_size: 4 });
+    document.getElementById("topRatedGrid").innerHTML = topRated.items.length
+      ? topRated.items.map(productCardHtml).join("")
+      : emptyStateHtml("No products yet", "Check back soon!");
+    bindProductCardEvents();
+  } catch (e) {}
+}
+loadHome();
+</script>
+{% endblock %}

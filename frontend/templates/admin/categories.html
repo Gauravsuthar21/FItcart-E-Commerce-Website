@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Manage Categories — FitCart Admin{% endblock %}
+{% block content %}
+<div class="admin-shell">
+  {% include "admin/_sidebar.html" %}
+  <div class="admin-main">
+    <div class="admin-header">
+      <h2>Categories</h2>
+      <button class="btn btn-primary" id="addCatBtn"><i class="fa-solid fa-plus"></i> Add Category</button>
+    </div>
+    <div class="table-wrap"><table class="data-table">
+      <thead><tr><th>Name</th><th>Slug</th><th>Description</th><th>Actions</th></tr></thead>
+      <tbody id="catTableBody"><tr><td colspan="4"><div class="skeleton" style="height:40px"></div></td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="catModal">
+  <div class="modal-box">
+    <h3 id="catModalTitle">Add Category</h3>
+    <form id="catForm">
+      <input type="hidden" id="cId">
+      <div class="form-group"><label>Name</label><input type="text" class="form-control" id="cName" required></div>
+      <div class="form-group"><label>Description</label><textarea class="form-control" id="cDesc"></textarea></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-dark" id="catCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="/static/js/admin-common.js"></script>
+<script>
+const catModal = document.getElementById('catModal');
+
+async function initCategories() {
+  const me = await guardAdmin();
+  if (!me) return;
+  setActiveNav('categories');
+  loadCategories();
+}
+
+async function loadCategories() {
+  const tbody = document.getElementById('catTableBody');
+  try {
+    const cats = await Api.listCategories();
+    tbody.innerHTML = cats.length ? cats.map(c => `
+      <tr>
+        <td>${escapeHtml(c.name)}</td>
+        <td>${escapeHtml(c.slug)}</td>
+        <td>${escapeHtml(c.description || '—')}</td>
+        <td class="row-actions">
+          <button data-edit='${JSON.stringify(c).replace(/'/g, "&apos;")}'><i class="fa-solid fa-pen"></i></button>
+          <button class="danger" data-delete="${c.id}"><i class="fa-solid fa-trash"></i></button>
+        </td>
+      </tr>
+    `).join('') : `<tr><td colspan="4">${emptyStateHtml('No categories yet', 'Add your first category')}</td></tr>`;
+
+    document.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => openCatModal(JSON.parse(btn.dataset.edit)));
+    document.querySelectorAll('[data-delete]').forEach(btn => {
+      btn.onclick = async () => {
+        const ok = await confirmModal('Delete Category', 'Categories with existing products cannot be deleted.');
+        if (!ok) return;
+        try { await Api.deleteCategory(btn.dataset.delete); toast('Category deleted', 'info'); loadCategories(); }
+        catch (e) { toast(e.message, 'error'); }
+      };
+    });
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="4">${emptyStateHtml('Something went wrong', e.message)}</td></tr>`;
+  }
+}
+
+function openCatModal(c = null) {
+  document.getElementById('catModalTitle').textContent = c ? 'Edit Category' : 'Add Category';
+  document.getElementById('cId').value = c ? c.id : '';
+  document.getElementById('cName').value = c ? c.name : '';
+  document.getElementById('cDesc').value = c ? (c.description || '') : '';
+  catModal.classList.add('open');
+}
+document.getElementById('addCatBtn').onclick = () => openCatModal();
+document.getElementById('catCancel').onclick = () => catModal.classList.remove('open');
+
+document.getElementById('catForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('cId').value;
+  const payload = { name: document.getElementById('cName').value, description: document.getElementById('cDesc').value };
+  try {
+    if (id) await Api.updateCategory(id, payload);
+    else await Api.createCategory(payload);
+    toast('Category saved', 'success');
+    catModal.classList.remove('open');
+    loadCategories();
+  } catch (err) { toast(err.message, 'error'); }
+});
+
+initCategories();
+</script>
+{% endblock %}

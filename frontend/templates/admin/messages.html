@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Messages — FitCart Admin{% endblock %}
+{% block content %}
+<div class="admin-shell">
+  {% include "admin/_sidebar.html" %}
+  <div class="admin-main">
+    <div class="admin-header"><h2>Contact Messages</h2></div>
+    <div id="messagesRoot"><div class="skeleton" style="height:200px"></div></div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="/static/js/admin-common.js"></script>
+<script>
+async function initMessages() {
+  const me = await guardAdmin();
+  if (!me) return;
+  setActiveNav('messages');
+  loadMessages();
+}
+async function loadMessages() {
+  const root = document.getElementById('messagesRoot');
+  try {
+    const messages = await Api.adminListMessages();
+    root.innerHTML = messages.length ? messages.map(m => `
+      <div class="card mb-2" style="${m.is_read ? '' : 'border-color:var(--accent)'}">
+        <div class="flex justify-between items-center mb-2">
+          <div>
+            <strong>${escapeHtml(m.name)}</strong> <span style="color:var(--text-faint);font-size:0.8rem">${escapeHtml(m.email)}</span>
+            ${!m.is_read ? '<span class="pill pill-pending" style="margin-left:8px">New</span>' : ''}
+          </div>
+          <span style="color:var(--text-faint);font-size:0.78rem">${new Date(m.created_at).toLocaleString()}</span>
+        </div>
+        ${m.subject ? `<p style="font-weight:600;margin-bottom:6px">${escapeHtml(m.subject)}</p>` : ''}
+        <p style="color:var(--text-dim);font-size:0.9rem;margin-bottom:14px">${escapeHtml(m.message)}</p>
+        <div class="row-actions">
+          ${!m.is_read ? `<button data-read="${m.id}" title="Mark as read"><i class="fa-solid fa-envelope-open"></i></button>` : ''}
+          <button class="danger" data-delete="${m.id}" title="Delete"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </div>
+    `).join('') : emptyStateHtml('No messages', 'Contact form submissions will appear here', 'fa-envelope');
+
+    document.querySelectorAll('[data-read]').forEach(btn => {
+      btn.onclick = async () => { try { await Api.adminMarkMessageRead(btn.dataset.read); loadMessages(); } catch (e) { toast(e.message, 'error'); } };
+    });
+    document.querySelectorAll('[data-delete]').forEach(btn => {
+      btn.onclick = async () => {
+        const ok = await confirmModal('Delete Message', 'Delete this message permanently?');
+        if (!ok) return;
+        try { await Api.adminDeleteMessage(btn.dataset.delete); toast('Message deleted', 'info'); loadMessages(); }
+        catch (e) { toast(e.message, 'error'); }
+      };
+    });
+  } catch (e) {
+    root.innerHTML = emptyStateHtml('Something went wrong', e.message);
+  }
+}
+initMessages();
+</script>
+{% endblock %}

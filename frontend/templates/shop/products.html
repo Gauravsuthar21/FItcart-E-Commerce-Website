@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Shop All Products — FitCart{% endblock %}
+{% block content %}
+<div class="section">
+  <div class="section-head reveal">
+    <div><span class="eyebrow">Shop</span><h2>All Products</h2></div>
+  </div>
+
+  <div class="shop-layout">
+    <aside class="filters-panel">
+      <div class="filter-group">
+        <h4>Search</h4>
+        <input type="text" class="form-control" id="fSearch" placeholder="Search products...">
+      </div>
+      <div class="filter-group">
+        <h4>Category</h4>
+        <div id="fCategories"></div>
+      </div>
+      <div class="filter-group">
+        <h4>Brand</h4>
+        <div id="fBrands" style="max-height:180px;overflow-y:auto"></div>
+      </div>
+      <div class="filter-group">
+        <h4>Price Range</h4>
+        <div class="price-inputs">
+          <input type="number" class="form-control" id="fMinPrice" placeholder="Min">
+          <input type="number" class="form-control" id="fMaxPrice" placeholder="Max">
+        </div>
+      </div>
+      <div class="filter-group">
+        <h4>Minimum Rating</h4>
+        <div id="fRating">
+          ${[4,3,2,1].map(r => `<label class="filter-option"><input type="radio" name="rating" value="${r}"> ${r}★ & up</label>`).join('')}
+        </div>
+      </div>
+      <div class="filter-group">
+        <h4>Availability</h4>
+        <label class="filter-option"><input type="checkbox" id="fInStock"> In Stock Only</label>
+      </div>
+      <button class="btn btn-dark btn-block" id="fClear">Clear Filters</button>
+    </aside>
+
+    <div>
+      <div class="toolbar">
+        <span class="result-count" id="resultCount">Loading...</span>
+        <select class="form-control" id="fSort" style="width:auto">
+          <option value="newest">Newest</option>
+          <option value="price_asc">Price: Low to High</option>
+          <option value="price_desc">Price: High to Low</option>
+          <option value="rating">Top Rated</option>
+          <option value="popular">Most Popular</option>
+        </select>
+      </div>
+      <div class="product-grid" id="productGrid">
+        <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
+        <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
+        <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
+      </div>
+      <div class="flex items-center justify-between mt-4" id="pagination" style="display:none">
+        <button class="btn btn-dark btn-sm" id="prevPage"><i class="fa-solid fa-arrow-left"></i> Prev</button>
+        <span id="pageInfo" style="color:var(--text-dim);font-size:0.85rem"></span>
+        <button class="btn btn-dark btn-sm" id="nextPage">Next <i class="fa-solid fa-arrow-right"></i></button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="/static/js/products-common.js"></script>
+<script>
+let state = { page: 1, page_size: 12 };
+
+function readUrlParams() {
+  const p = new URLSearchParams(window.location.search);
+  if (p.get('category_id')) state.category_id = p.get('category_id');
+}
+readUrlParams();
+
+async function loadFilters() {
+  const cats = await Api.listCategories();
+  document.getElementById('fCategories').innerHTML = cats.map(c => `
+    <label class="filter-option"><input type="radio" name="category" value="${c.id}" ${state.category_id == c.id ? 'checked' : ''}> ${escapeHtml(c.name)}</label>
+  `).join('') + `<label class="filter-option"><input type="radio" name="category" value=""> All Categories</label>`;
+
+  const brands = await Api.listBrands();
+  document.getElementById('fBrands').innerHTML = brands.map(b => `
+    <label class="filter-option"><input type="radio" name="brand" value="${escapeHtml(b)}"> ${escapeHtml(b)}</label>
+  `).join('');
+
+  document.querySelectorAll('input[name=category]').forEach(el => el.onchange = () => { state.category_id = el.value || undefined; state.page = 1; loadProducts(); });
+  document.querySelectorAll('input[name=brand]').forEach(el => el.onchange = () => { state.brand = el.value || undefined; state.page = 1; loadProducts(); });
+  document.querySelectorAll('input[name=rating]').forEach(el => el.onchange = () => { state.min_rating = el.value; state.page = 1; loadProducts(); });
+}
+
+async function loadProducts() {
+  const grid = document.getElementById('productGrid');
+  grid.innerHTML = Array(6).fill('<div class="skeleton skeleton-card"></div>').join('');
+  const params = { page: state.page, page_size: state.page_size, sort: state.sort || 'newest' };
+  if (state.q) params.q = state.q;
+  if (state.category_id) params.category_id = state.category_id;
+  if (state.brand) params.brand = state.brand;
+  if (state.min_price) params.min_price = state.min_price;
+  if (state.max_price) params.max_price = state.max_price;
+  if (state.min_rating) params.min_rating = state.min_rating;
+  if (state.in_stock) params.in_stock = 'true';
+
+  try {
+    const result = await Api.listProducts(params);
+    grid.innerHTML = result.items.length ? result.items.map(productCardHtml).join('') : emptyStateHtml('No products found', 'Try adjusting your filters');
+    bindProductCardEvents();
+    document.getElementById('resultCount').textContent = `${result.total} product${result.total !== 1 ? 's' : ''} found`;
+    const pag = document.getElementById('pagination');
+    if (result.pages > 1) {
+      pag.style.display = 'flex';
+      document.getElementById('pageInfo').textContent = `Page ${result.page} of ${result.pages}`;
+      document.getElementById('prevPage').disabled = result.page <= 1;
+      document.getElementById('nextPage').disabled = result.page >= result.pages;
+    } else {
+      pag.style.display = 'none';
+    }
+  } catch (e) {
+    grid.innerHTML = emptyStateHtml('Something went wrong', e.message);
+  }
+}
+
+let searchTimeout;
+document.getElementById('fSearch').addEventListener('input', (e) => {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => { state.q = e.target.value; state.page = 1; loadProducts(); }, 400);
+});
+document.getElementById('fSort').addEventListener('change', (e) => { state.sort = e.target.value; loadProducts(); });
+document.getElementById('fMinPrice').addEventListener('change', (e) => { state.min_price = e.target.value; loadProducts(); });
+document.getElementById('fMaxPrice').addEventListener('change', (e) => { state.max_price = e.target.value; loadProducts(); });
+document.getElementById('fInStock').addEventListener('change', (e) => { state.in_stock = e.target.checked; loadProducts(); });
+document.getElementById('fClear').addEventListener('click', () => {
+  state = { page: 1, page_size: 12 };
+  document.getElementById('fSearch').value = '';
+  document.getElementById('fMinPrice').value = '';
+  document.getElementById('fMaxPrice').value = '';
+  document.getElementById('fInStock').checked = false;
+  document.querySelectorAll('input[type=radio]').forEach(el => el.checked = false);
+  loadProducts();
+});
+document.getElementById('prevPage').addEventListener('click', () => { if (state.page > 1) { state.page--; loadProducts(); window.scrollTo({top:0,behavior:'smooth'}); } });
+document.getElementById('nextPage').addEventListener('click', () => { state.page++; loadProducts(); window.scrollTo({top:0,behavior:'smooth'}); });
+
+loadFilters();
+loadProducts();
+</script>
+{% endblock %}

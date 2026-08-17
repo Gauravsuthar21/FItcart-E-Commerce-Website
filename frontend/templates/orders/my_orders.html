@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}My Orders — FitCart{% endblock %}
+{% block content %}
+<div class="section">
+  <div class="section-head reveal"><div><span class="eyebrow">Track</span><h2>My Orders</h2></div></div>
+  <div id="ordersRoot"><div class="skeleton" style="height:200px"></div></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function statusPill(status) {
+  const cls = { Pending: 'pill-pending', Confirmed: 'pill-confirmed', Processing: 'pill-processing', Shipped: 'pill-shipped', Delivered: 'pill-delivered', Cancelled: 'pill-cancelled' }[status] || 'pill-pending';
+  return `<span class="pill ${cls}">${status}</span>`;
+}
+async function loadOrders() {
+  const root = document.getElementById('ordersRoot');
+  if (!getToken()) { root.innerHTML = emptyStateHtml('Please login', 'Login to view your orders', 'fa-lock'); return; }
+  try {
+    const orders = await Api.myOrders();
+    if (!orders.length) {
+      root.innerHTML = `<div class="empty-state"><i class="fa-solid fa-box"></i><h3>No orders yet</h3><p>Start shopping to place your first order.</p><a href="/products" class="btn btn-primary mt-2">Shop Now</a></div>`;
+      return;
+    }
+    root.innerHTML = `<div class="table-wrap"><table class="data-table">
+      <thead><tr><th>Order ID</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th><th></th></tr></thead>
+      <tbody>${orders.map(o => `
+        <tr>
+          <td>#${o.id}</td>
+          <td>${new Date(o.created_at).toLocaleDateString()}</td>
+          <td>${o.items.length} item(s)</td>
+          <td>₹${o.total_amount.toLocaleString('en-IN')}</td>
+          <td>${statusPill(o.status)}</td>
+          <td><a href="/orders/${o.id}" class="btn btn-dark btn-sm">View</a></td>
+        </tr>`).join('')}
+      </tbody>
+    </table></div>`;
+  } catch (e) {
+    root.innerHTML = emptyStateHtml('Something went wrong', e.message);
+  }
+}
+loadOrders();
+</script>
+{% endblock %}

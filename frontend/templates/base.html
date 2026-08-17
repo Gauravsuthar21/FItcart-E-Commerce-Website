@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}FitCart — Push Your Limits{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="/static/css/style.css?v=2">
+{% block extra_css %}{% endblock %}
+</head>
+<body>
+<div class="toast-container" id="toastContainer"></div>
+
+<nav class="navbar" id="navbar">
+  <div class="nav-inner">
+    <a href="/" class="brand">
+      <i class="fa-solid fa-bolt"></i> FitCart
+    </a>
+    <button class="nav-toggle" id="navToggle" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
+    <div class="nav-links" id="navLinks">
+      <a href="/">Home</a>
+      <a href="/products">Shop</a>
+      <a href="/contact">Contact</a>
+      <a href="/faq">FAQ</a>
+      {% if user and user.role == 'admin' %}<a href="/admin">Admin</a>{% endif %}
+    </div>
+    <div class="nav-actions">
+      <a href="/wishlist" class="icon-btn" title="Wishlist"><i class="fa-regular fa-heart"></i><span class="badge" id="wishlistBadge">0</span></a>
+      <a href="/cart" class="icon-btn" title="Cart"><i class="fa-solid fa-cart-shopping"></i><span class="badge" id="cartBadge">0</span></a>
+      {% if user %}
+      <div class="user-menu">
+        <button class="icon-btn" id="userMenuBtn"><i class="fa-regular fa-user"></i></button>
+        <div class="dropdown" id="userDropdown">
+          <a href="/profile"><i class="fa-regular fa-id-badge"></i> Profile</a>
+          <a href="/orders"><i class="fa-solid fa-box"></i> My Orders</a>
+          <a href="/addresses"><i class="fa-solid fa-location-dot"></i> Addresses</a>
+          <button id="logoutBtn"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+        </div>
+      </div>
+      {% else %}
+      <a href="/login" class="btn btn-ghost btn-sm">Login</a>
+      <a href="/register" class="btn btn-primary btn-sm">Sign Up</a>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+
+<main class="page-content">
+{% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <h3><i class="fa-solid fa-bolt"></i> FitCart</h3>
+      <p>Push Your Limits. Premium gym gear, supplements &amp; apparel for serious athletes.</p>
+    </div>
+    <div class="footer-col">
+      <h4>Shop</h4>
+      <a href="/products">All Products</a>
+      <a href="/products?category_id=1">Supplements</a>
+      <a href="/products?category_id=2">Equipment</a>
+    </div>
+    <div class="footer-col">
+      <h4>Support</h4>
+      <a href="/contact">Contact Us</a>
+      <a href="/faq">FAQ</a>
+      <a href="/orders">Track Order</a>
+    </div>
+    <div class="footer-col">
+      <h4>Account</h4>
+      <a href="/login">Login</a>
+      <a href="/register">Register</a>
+      <a href="/profile">Profile</a>
+    </div>
+  </div>
+  <div class="footer-bottom">© 2026 FitCart. All rights reserved.</div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="/static/js/api.js?v=2"></script>
+<script src="/static/js/main.js?v=2"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

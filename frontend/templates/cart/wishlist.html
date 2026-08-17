@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Your Wishlist — FitCart{% endblock %}
+{% block content %}
+<div class="section">
+  <div class="section-head reveal"><div><span class="eyebrow">Saved for later</span><h2>Your Wishlist</h2></div></div>
+  <div id="wishRoot"><div class="skeleton" style="height:200px"></div></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+async function loadWishlist() {
+  const root = document.getElementById('wishRoot');
+  if (!getToken()) {
+    root.innerHTML = emptyStateHtml('Please login', 'Login to view your wishlist', 'fa-lock');
+    return;
+  }
+  try {
+    const wl = await Api.getWishlist();
+    if (!wl.items.length) {
+      root.innerHTML = `<div class="empty-state"><i class="fa-regular fa-heart"></i><h3>Your wishlist is empty</h3><p>Save items you love for later.</p><a href="/products" class="btn btn-primary mt-2">Browse Products</a></div>`;
+      return;
+    }
+    root.innerHTML = `<div class="product-grid">${wl.items.map(it => `
+      <div class="product-card">
+        <div class="product-thumb">
+          <a href="/products/${it.product_id}"><img src="${it.image || '/static/images/placeholder.svg'}" alt="${escapeHtml(it.name)}"></a>
+        </div>
+        <div class="product-info">
+          <h3 class="product-name"><a href="/products/${it.product_id}">${escapeHtml(it.name)}</a></h3>
+          <div class="product-price">₹${it.price.toLocaleString('en-IN')}</div>
+          <div class="flex gap-2 mt-2">
+            <button class="btn btn-primary btn-sm" data-move="${it.product_id}" ${it.stock <= 0 ? 'disabled' : ''}><i class="fa-solid fa-cart-plus"></i> Move to Cart</button>
+            <button class="btn btn-dark btn-sm" data-remove="${it.product_id}"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+      </div>
+    `).join('')}</div>`;
+
+    document.querySelectorAll('[data-move]').forEach(btn => {
+      btn.onclick = async () => {
+        try { await Api.moveWishlistToCart(btn.dataset.move); toast('Moved to cart', 'success'); loadWishlist(); refreshBadges(); }
+        catch (e) { toast(e.message, 'error'); }
+      };
+    });
+    document.querySelectorAll('[data-remove]').forEach(btn => {
+      btn.onclick = async () => {
+        try { await Api.removeWishlistItem(btn.dataset.remove); toast('Removed from wishlist', 'info'); loadWishlist(); refreshBadges(); }
+        catch (e) { toast(e.message, 'error'); }
+      };
+    });
+  } catch (e) {
+    root.innerHTML = emptyStateHtml('Something went wrong', e.message);
+  }
+}
+loadWishlist();
+</script>
+{% endblock %}

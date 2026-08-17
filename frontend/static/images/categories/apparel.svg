@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+<defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0%" stop-color="#1c1c24"/><stop offset="100%" stop-color="#16161c"/>
+</linearGradient></defs>
+<rect width="400" height="400" fill="url(#g3)"/>
+<!-- t-shirt -->
+<path d="M150 120 L130 150 L100 140 L90 190 L130 200 L130 300 L270 300 L270 200 L310 190 L300 140 L270 150 L250 120 Q200 145 150 120 Z"
+ fill="#22222a" stroke="#d7ff3f" stroke-width="4"/>
+<text x="200" y="345" text-anchor="middle" font-family="Arial" font-size="22" fill="#a5a5b0" font-weight="700">APPAREL</text>
+</svg>

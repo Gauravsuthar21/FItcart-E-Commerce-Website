@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+<defs><linearGradient id="g4" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0%" stop-color="#1c1c24"/><stop offset="100%" stop-color="#16161c"/>
+</linearGradient></defs>
+<rect width="400" height="400" fill="url(#g4)"/>
+<!-- shoe -->
+<path d="M90 240 Q90 210 130 205 L200 195 Q230 165 270 175 Q310 185 315 220 L320 250 Q320 265 300 265 L100 265 Q90 260 90 240 Z"
+ fill="#22222a" stroke="#d7ff3f" stroke-width="4"/>
+<path d="M130 205 L140 240" stroke="#d7ff3f" stroke-width="3" fill="none"/>
+<path d="M160 200 L168 240" stroke="#d7ff3f" stroke-width="3" fill="none"/>
+<path d="M190 197 L196 240" stroke="#d7ff3f" stroke-width="3" fill="none"/>
+<rect x="90" y="260" width="230" height="14" rx="7" fill="#d7ff3f" opacity="0.85"/>
+<text x="200" y="330" text-anchor="middle" font-family="Arial" font-size="22" fill="#a5a5b0" font-weight="700">SHOES</text>
+</svg>

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Inventory — FitCart Admin{% endblock %}
+{% block content %}
+<div class="admin-shell">
+  {% include "admin/_sidebar.html" %}
+  <div class="admin-main">
+    <div class="admin-header"><h2>Inventory</h2></div>
+
+    <div class="section-head" style="margin-bottom:16px"><h4><i class="fa-solid fa-triangle-exclamation" style="color:var(--warning)"></i> Low Stock (≤5 units)</h4></div>
+    <div class="table-wrap mb-2"><table class="data-table">
+      <thead><tr><th>Image</th><th>Product</th><th>Category</th><th>Stock</th><th>Price</th></tr></thead>
+      <tbody id="lowStockBody"><tr><td colspan="5"><div class="skeleton" style="height:40px"></div></td></tr></tbody>
+    </table></div>
+
+    <div class="section-head" style="margin-bottom:16px"><h4><i class="fa-solid fa-circle-xmark" style="color:var(--danger)"></i> Out of Stock</h4></div>
+    <div class="table-wrap"><table class="data-table">
+      <thead><tr><th>Image</th><th>Product</th><th>Category</th><th>Stock</th><th>Price</th></tr></thead>
+      <tbody id="outStockBody"><tr><td colspan="5"><div class="skeleton" style="height:40px"></div></td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="/static/js/admin-common.js"></script>
+<script>
+function invRow(p) {
+  const primaryImg = p.images.find(img => img.is_primary) || p.images[0];
+  return `<tr>
+    <td><img class="thumb" src="${(primaryImg && primaryImg.image_path) || '/static/images/placeholder.svg'}"></td>
+    <td>${escapeHtml(p.name)}</td>
+    <td>${escapeHtml(p.category || '')}</td>
+    <td>${p.stock}</td>
+    <td>₹${Number(p.price).toLocaleString('en-IN')}</td>
+  </tr>`;
+}
+async function initInventory() {
+  const me = await guardAdmin();
+  if (!me) return;
+  setActiveNav('inventory');
+  try {
+    const low = await Api.adminLowStock();
+    document.getElementById('lowStockBody').innerHTML = low.length ? low.map(invRow).join('') : `<tr><td colspan="5">${emptyStateHtml('All good', 'No low stock products')}</td></tr>`;
+  } catch (e) {}
+  try {
+    const out = await Api.adminOutOfStock();
+    document.getElementById('outStockBody').innerHTML = out.length ? out.map(invRow).join('') : `<tr><td colspan="5">${emptyStateHtml('All good', 'No out of stock products')}</td></tr>`;
+  } catch (e) {}
+}
+initInventory();
+</script>
+{% endblock %}
